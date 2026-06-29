@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конструктор Мини-Игр</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e24;
+            color: #fff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { color: #4caf50; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .menu {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        button {
+            background: #333;
+            color: #fff;
+            border: 2px solid #4caf50;
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+        button:hover { background: #4caf50; }
+        .game-container {
+            background: #2a2a32;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 500px;
+        }
+        .active { display: flex; }
+        canvas {
+            background: #111;
+            border: 2px solid #555;
+            margin-top: 10px;
+            image-rendering: pixelated;
+        }
+        .controls {
+            margin-bottom: 10px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .info {
+            font-size: 14px;
+            color: #aaa;
+            margin-top: 5px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎮 Платформа Конструкторов Игр</h1>
+    
+    <div class="menu">
+        <button onclick="switchGame('maze')">1. Конструктор Лабиринта</button>
+        <button onclick="switchGame('jumper')">2. Doodle Jumper</button>
+        <button onclick="switchGame('craft')">3. Мини-Майнкрафт</button>
+    </div>
+
+    <div id="maze" class="game-container active">
+        <h2>Конструктор Лабиринта</h2>
+        <div class="controls">
+            <button onclick="setMazeTool('wall')">Стена (🧱)</button>
+            <button onclick="setMazeTool('trap')">Ловушка (💀)</button>
+            <button onclick="setMazeTool('play')">▶ ТЕСТ</button>
+        </div>
+        <p class="info">Режим редактирования: Кликай по сетке, чтобы строить. Режим ТЕСТ: Управляй синим квадратом стрелочками до зеленого финиша.</p>
+        <canvas id="mazeCanvas" width="400" height="400"></canvas>
+    </div>
+
+    <div id="jumper" class="game-container">
+        <h2>Конструктор Платформера</h2>
+        <div class="controls">
+            <button onclick="clearJumper()">Сбросить платформы</button>
+            <button onclick="startJumper()">▶ ИГРАТЬ</button>
+        </div>
+        <p class="info">Кликни по экрану в режиме паузы, чтобы поставить платформы повыше. <br>В игре: Стрелки влево/вправо для движения.</p>
+        <canvas id="jumperCanvas" width="400" height="500"></canvas>
+    </div>
+
+    <div id="craft" class="game-container">
+        <h2>Мини-Майнкрафт 2D</h2>
+        <div class="controls">
+            <button onclick="setBlock('earth')">Земля (🟫)</button>
+            <button onclick="setBlock('grass')">Трава (🟩)</button>
+            <button onclick="setBlock('stone')">Камень (⬜)</button>
+            <button onclick="setBlock('air')">Ластик (❌)</button>
+        </div>
+        <p class="info">Выбери блок и кликай на поле, чтобы строить или разрушать мир!</p>
+        <canvas id="craftCanvas" width="400" height="400"></canvas>
+    </div>
+
+    <script>
+        // Переключение вкладок
+        function switchGame(gameId) {
+            document.querySelectorAll('.game-container').forEach(el => el.classList.remove('active'));
+            document.getElementById(gameId).classList.add('active');
+        }
+
+        // ==========================================
+        // 1. ЛАБИРИНТ: ЛОГИКА
+        // ==========================================
+        const mCanvas = document.getElementById('mazeCanvas');
+        const mCtx = mCanvas.getContext('2d');
+        let mazeGrid = Array(10).fill().map(() => Array(10).fill(0));
+        let mazeTool = 'wall'; // wall, trap, play
+        let player = {x: 0, y: 0};
+        mazeGrid[9][9] = 3; // Финиш
+
+        function drawMaze() {
+            mCtx.clearRect(0,0,400,400);
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<10; c++) {
+                    if(mazeGrid[r][c] === 1) mCtx.fillStyle = '#555'; // Стена
+                    else if(mazeGrid[r][c] === 2) mCtx.fillStyle = '#ff4444'; // Ловушка
+                    else if(mazeGrid[r][c] === 3) mCtx.fillStyle = '#4caf50'; // Финиш
+                    else mCtx.fillStyle = '#222';
+                    mCtx.fillRect(c*40, r*40, 38, 38);
+                }
+            }
+            if(mazeTool === 'play') {
+                mCtx.fillStyle = '#00bcd4';
+                mCtx.fillRect(player.x*40 + 5, player.y*40 + 5, 28, 28);
+            }
+        }
+        mCanvas.addEventListener('click', (e) => {
+            if(mazeTool === 'play') return;
+            const rect = mCanvas.getBoundingClientRect();
+            const x = Math.floor((e.clientX - rect.left) / 40);
+            const y = Math.floor((e.clientY - rect.top) / 40);
+            if((x===0 && y===0) || (x===9 && y===9)) return;
+            mazeGrid[y][x] = mazeGrid[y][x] === (mazeTool === 'wall' ? 1 : 2) ? 0 : (mazeTool === 'wall' ? 1 : 2);
+            drawMaze();
+        });
+        function setMazeTool(tool) {
+            mazeTool = tool;
+            if(tool === 'play') { player = {x:0, y:0}; }
+            drawMaze();
+        }
+        window.addEventListener('keydown', (e) => {
+            if(mazeTool !== 'play') return;
+            let nx = player.x, ny = player.y;
+            if(e.key === 'ArrowUp') ny--;
+            if(e.key === 'ArrowDown') ny++;
+            if(e.key === 'ArrowLeft') nx--;
+            if(e.key === 'ArrowRight') nx++;
+            if(nx >= 0 && nx < 10 && ny >= 0 && ny < 10 && mazeGrid[ny][nx] !== 1) {
+                player.x = nx; player.y = ny;
+                if(mazeGrid[ny][nx] === 2) { alert('💀 Бабах! Ты попал в ловушку!'); setMazeTool('wall'); }
+                if(mazeGrid[ny][nx] === 3) { alert('🎉 Победа! Лабиринт пройден!'); setMazeTool('wall'); }
+                drawMaze();
+            }
+        });
+        drawMaze();
+
+        // ==========================================
+        // 2. DOODLE JUMPER: ЛОГИКА
+        // ==========================================
+        const jCanvas = document.getElementById('jumperCanvas');
+        const jCtx = jCanvas.getContext('2d');
+        let platforms = [{x: 160, y: 450, w: 80, h: 15}];
+        let doodle = {x: 180, y: 300, vy: 0, vx: 0};
+        let jumperInterval = null;
+        let isPlaying = false;
+
+        function drawJumper() {
+            jCtx.clearRect(0,0,400,500);
+            jCtx.fillStyle = '#8bc34a';
+            platforms.forEach(p => jCtx.fillRect(p.x, p.y, p.w, p.h));
+            jCtx.fillStyle = '#ffeb3b';
+            jCtx.fillRect(doodle.x, doodle.y, 30, 30);
+        }
+        jCanvas.addEventListener('click', (e) => {
+            if(isPlaying) return;
+            const rect = jCanvas.getBoundingClientRect();
+            platforms.push({x: e.clientX - rect.left - 40, y: e.clientY - rect.top, w: 80, h: 15});
+            drawJumper();
+        });
+        function clearJumper() { platforms = [{x: 160, y: 450, w: 80, h: 15}]; isPlaying = false; clearInterval(jumperInterval); drawJumper(); }
+        function startJumper() {
+            if(isPlaying) return;
+            isPlaying = true;
+            doodle = {x: 180, y: 300, vy: 0, vx: 0};
+            jumperInterval = setInterval(() => {
+                doodle.vy += 0.3; // Гравитация
+                doodle.y += doodle.vy;
+                doodle.x += doodle.vx;
+                
+                // Коллизии с платформами
+                platforms.forEach(p => {
+                    if(doodle.vy > 0 && doodle.x + 30 > p.x && doodle.x < p.x + p.w && doodle.y + 30 >= p.y && doodle.y + 30 <= p.y + 10) {
+                        doodle.vy = -10; // Прыжок
+                    }
+                });
+                if(doodle.y > 500) { alert('💥 Упал! Переделай расстановку платформ.'); clearJumper(); }
+                drawJumper();
+            }, 1000/60);
+        }
+        window.addEventListener('keydown', (e) => {
+            if(e.key === 'ArrowLeft') doodle.vx = -4;
+            if(e.key === 'ArrowRight') doodle.vx = 4;
+        });
+        window.addEventListener('keyup', (e) => {
+            if(['ArrowLeft', 'ArrowRight'].includes(e.key)) doodle.vx = 0;
+        });
+        drawJumper();
+
+        // ==========================================
+        // 3. МАЙНКРАФТ: ЛОГИКА
+        // ==========================================
+        const cCanvas = document.getElementById('craftCanvas');
+        const cCtx = cCanvas.getContext('2d');
+        let craftGrid = Array(20).fill().map(() => Array(20).fill(0));
+        let currentBlock = 1; // 1: earth, 2: grass, 3: stone, 0: air
+        
+        // Генерация земли по умолчанию на дне
+        for(let c=0; c<20; c++) { craftGrid[18][c] = 2; craftGrid[19][c] = 1; }
+
+        function drawCraft() {
+            cCtx.clearRect(0,0,400,400);
+            for(let r=0; r<20; r++) {
+                for(let c=0; c<20; c++) {
+                    if(craftGrid[r][c] === 1) cCtx.fillStyle = '#8b5a2b';
+                    else if(craftGrid[r][c] === 2) cCtx.fillStyle = '#2e8b57';
+                    else if(craftGrid[r][c] === 3) cCtx.fillStyle = '#808080';
+                    else continue;
+                    cCtx.fillRect(c*20, r*20, 19, 19);
+                }
+            }
+        }
+        function setBlock(type) {
+            if(type === 'earth') currentBlock = 1;
+            if(type === 'grass') currentBlock = 2;
+            if(type === 'stone') currentBlock = 3;
+            if(type === 'air') currentBlock = 0;
+        }
+        cCanvas.addEventListener('click', (e) => {
+            const rect = cCanvas.getBoundingClientRect();
+            const x = Math.floor((e.clientX - rect.left) / 20);
+            const y = Math.floor((e.clientY - rect.top) / 20);
+            craftGrid[y][x] = currentBlock;
+            drawCraft();
+        });
+        drawCraft();
+    </script>
+</body>
+</html>
